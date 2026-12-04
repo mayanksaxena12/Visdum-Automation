@@ -25,10 +25,15 @@ public abstract class AgGridListPage extends BasePage {
         super(driver);
     }
  
+    /**
+     * A grid row containing {@code identifier}, ignoring case: the app's search is case-insensitive
+     * (searching "Sales" lists the team "sales"), so the row check must be too.
+     */
     private By rowLocator(String identifier) {
-        String clean = identifier == null ? "" : identifier.trim().replaceAll("\\s+", " ");
+        String clean = identifier == null ? "" : identifier.trim().replaceAll("\\s+", " ").toLowerCase();
         return By.xpath("//div[@role='row' and @row-index]"
-                + "[.//*[contains(normalize-space(.)," + xpathLiteral(clean) + ")]]");
+                + "[.//*[contains(translate(normalize-space(.),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),"
+                + xpathLiteral(clean) + ")]]");
     }
 
     /**
@@ -185,6 +190,11 @@ public abstract class AgGridListPage extends BasePage {
         } catch (TimeoutException e) {
             return false;
         }
+    }
+
+    /** Number of rows currently rendered in the grid (0 when the "no rows" overlay is shown). */
+    public int renderedRowCount() {
+        return driver.findElements(By.cssSelector(".ag-center-cols-container .ag-row")).size();
     }
 
     /** Returns the text of the first rendered row for a given column id (e.g. "name"). */

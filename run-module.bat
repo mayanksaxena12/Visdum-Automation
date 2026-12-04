@@ -5,6 +5,7 @@ set MODULE=%1
 if "%MODULE%"=="" set MODULE=all
 
 set EXTRA_ARGS=
+set DESTRUCTIVE=
 shift
 
 :parse_args
@@ -15,9 +16,19 @@ if /I "%~1"=="--force"    set EXTRA_ARGS=!EXTRA_ARGS! -Dexcel.force=true
 if /I "%~1"=="headless"   set EXTRA_ARGS=!EXTRA_ARGS! -Dheadless=true
 if /I "%~1"=="-headless"  set EXTRA_ARGS=!EXTRA_ARGS! -Dheadless=true
 if /I "%~1"=="--headless" set EXTRA_ARGS=!EXTRA_ARGS! -Dheadless=true
+if /I "%~1"=="destructive"   set DESTRUCTIVE=1
+if /I "%~1"=="-destructive"  set DESTRUCTIVE=1
+if /I "%~1"=="--destructive" set DESTRUCTIVE=1
 shift
 goto parse_args
 :done_args
+if defined DESTRUCTIVE (
+    set EXTRA_ARGS=!EXTRA_ARGS! -Drun.destructive.tests=true
+    echo  Data-changing rows are ON: they create, edit and deactivate throw-away 'Auto ...' records in UAT
+    echo  and delete them afterwards.
+) else (
+    echo  Data-changing rows will be skipped. Add "destructive" to run them too.
+)
 
 set SHEET=
 if /I "%MODULE%"=="login"          set SHEET=Login
@@ -63,6 +74,10 @@ if /I "%MODULE%"=="export" (
     exit /b %ERRORLEVEL%
 )
 
+rem Everything else (Excel modules, "all") is handled further down; without this jump the script
+rem fell straight into the Organization suite below for every module.
+goto run_excel
+
 :run_org
 echo ======================================================================
 echo  Running Organization Management & Creation Suite
@@ -97,9 +112,12 @@ if /I "%MODULE%"=="forceend" (
     exit /b %ERRORLEVEL%
 )
 
+goto run_excel
+
+:run_excel
 if /I "%MODULE%"=="all" (
     echo ======================================================================
-    echo  Running ALL Test Cases marked 'Run = Yes' across Excel Workbook
+    echo  Running ALL Test Cases across the Excel Workbook
     echo  Suite: testng-excel.xml ^| File: src/test/resources/manual-testcases.xlsx
     echo ======================================================================
     mvn test -DsuiteXmlFile=testng-excel.xml %EXTRA_ARGS%
@@ -115,7 +133,7 @@ if "%SHEET%"=="" (
 echo ======================================================================
 echo  Running Module: %MODULE% from Excel Sheet: '%SHEET%'
 echo  Suite: testng-excel.xml ^| File: src/test/resources/manual-testcases.xlsx
-echo  (Only rows where Run = Yes in Excel are executed)
+echo  (Every row runs; the Run column is not used)
 echo ======================================================================
 
 mvn test -DsuiteXmlFile=testng-excel.xml -Dexcel.sheet="%SHEET%" %EXTRA_ARGS%

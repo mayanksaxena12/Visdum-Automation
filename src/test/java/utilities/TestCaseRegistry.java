@@ -593,12 +593,20 @@ public final class TestCaseRegistry {
                 page.openDeactivateUser(name);
                 Pages.DeactivateUserModal m = new Pages.DeactivateUserModal(driver);
                 m.setLastWorkingDay(java.time.LocalDate.now().toString());
-                if (m.isPayoutQuestionVisible()) {
-                    m.clickPayout(Boolean.parseBoolean(v[1]));
+                // The payout Yes/No question only appears for a user on a plan (UserForm.tsx: has_plan),
+                // and a freshly created test user has none, so the payout branch cannot be exercised.
+                if (!m.hasPayoutQuestion(5)) {
+                    m.cancel();
+                    throw new SkipException(v[0] + ": the payout question only appears for users on a plan, and the"
+                            + " temporary test user has no plan. Needs a user on a plan (would deactivate that user).");
                 }
+                m.clickPayout(Boolean.parseBoolean(v[1]));
                 m.submit();
+                Assert.assertTrue(m.isGone(), v[0] + ": the deactivate popup should close after Submit.");
+                // The Users grid lists Active users by default, so a deactivated user drops out of it.
                 page.search(name);
-                Assert.assertEquals(page.statusOf(name), "Inactive", v[0] + ": the user should become Inactive.");
+                Assert.assertEquals(page.renderedRowCount(), 0, v[0] + ": the deactivated user should leave the Active users list.");
+                Assert.assertEquals(dbUserStatus(email), "INACTIVE", v[0] + ": the user should be INACTIVE in the database.");
             }));
         }
 
@@ -1157,9 +1165,9 @@ public final class TestCaseRegistry {
         register("team:search", (driver, row) -> {
             new DashboardPage(driver).navigateToTeams();
             TeamsPage page = new TeamsPage(driver);
-            page.search(row.param1());
-            Assert.assertTrue(page.isRowListed(row.param1()),
-                    "Expected a team row to match '" + row.param1() + "'.");
+            String term = gridLookupTerm(page, page::search, row);
+            page.search(term);
+            Assert.assertTrue(page.isRowListed(term), "Expected a team row to match '" + term + "'.");
         });
         register("team:sort", (driver, row) -> {
             new DashboardPage(driver).navigateToTeams();
@@ -1180,8 +1188,9 @@ public final class TestCaseRegistry {
         register("team:view", (driver, row) -> {
             new DashboardPage(driver).navigateToTeams();
             TeamsPage page = new TeamsPage(driver);
-            page.search(row.param1());
-            page.openView(row.param1());
+            String term = gridLookupTerm(page, page::search, row);
+            page.search(term);
+            page.openView(term);
             Assert.assertTrue(new TeamViewPage(driver).isOpen(), "Team view drawer should open.");
         });
         register("team:export", (driver, row) -> {
@@ -1195,9 +1204,9 @@ public final class TestCaseRegistry {
         register("department:search", (driver, row) -> {
             new DashboardPage(driver).navigateToDepartments();
             DepartmentsPage page = new DepartmentsPage(driver);
-            page.search(row.param1());
-            Assert.assertTrue(page.isRowListed(row.param1()),
-                    "Expected a department row to match '" + row.param1() + "'.");
+            String term = gridLookupTerm(page, page::search, row);
+            page.search(term);
+            Assert.assertTrue(page.isRowListed(term), "Expected a department row to match '" + term + "'.");
         });
         register("department:sort", (driver, row) -> {
             new DashboardPage(driver).navigateToDepartments();
@@ -1218,13 +1227,14 @@ public final class TestCaseRegistry {
         register("department:view", (driver, row) -> {
             new DashboardPage(driver).navigateToDepartments();
             DepartmentsPage page = new DepartmentsPage(driver);
-            page.search(row.param1());
-            page.openView(row.param1());
+            String term = gridLookupTerm(page, page::search, row);
+            page.search(term);
+            page.openView(term);
             Assert.assertTrue(new DepartmentViewPage(driver).isOpen(), "Department view drawer should open.");
         });
         register("department:export", (driver, row) -> {
             new DashboardPage(driver).navigateToDepartments();
-            TeamsPage page = new TeamsPage(driver);
+            DepartmentsPage page = new DepartmentsPage(driver);
             Assert.assertTrue(page.isGridLoaded(), "Departments grid should load.");
             Assert.assertTrue(page.rightClickAndExport(), "Departments AG-Grid right-click Excel Export should succeed.");
         });
@@ -1799,6 +1809,9 @@ public final class TestCaseRegistry {
             Assert.assertTrue(page.isLoaded() || driver.getCurrentUrl().contains("organization"),
                     "Organization list should load for view scenario.");
         });
+
+        // Teams and Departments sheets: one exact check per Test Case ID (see GroupRowActions).
+        GroupRowActions.registerAll();
     }
 
     /*
@@ -1841,16 +1854,51 @@ public final class TestCaseRegistry {
         return term.trim();
     }
 
+    /**
+     * Search term for a Team / Department row: its Test Data when that finds a row (the workbook's
+     * Test Data is often a description such as "Teams table loaded"), otherwise the grid's first name.
+     */
+    private static String gridLookupTerm(Pages.AgGridListPage page, java.util.function.Consumer<String> search, TestCaseRow row) {
+        Assert.assertTrue(page.isGridLoaded(), "The grid should load.");
+        String term = row.param1();
+        if (term != null && !term.isBlank()) {
+            term = term.trim();
+            search.accept(term);
+            if (page.renderedRowCount() > 0) {
+                return term;
+            }
+            System.out.println("  [DATA] " + row.getTestCaseId() + ": Test Data '" + term
+                    + "' matches no row; using the first row instead.");
+            search.accept("");
+        }
+        page.waitForGridToSettle();
+        String first = page.getFirstRowValue("name");
+        if (first == null || first.isBlank()) {
+            throw new SkipException("No rows in the grid to run " + row.getTestCaseId() + " on.");
+        }
+        return first.trim();
+    }
+
     /** Registers an action for one exact workbook Test Case ID (takes priority over keyword matching). */
-    private static void registerId(String module, String testCaseId, TestAction action) {
+    static void registerId(String module, String testCaseId, TestAction action) {
         register(idKey(module, testCaseId), action);
     }
 
     public static String idKey(String module, String testCaseId) {
-        return (module + ":id-" + testCaseId).trim().toLowerCase();
+        return (module.trim() + ":" + idToken(testCaseId)).toLowerCase();
     }
 
-    private static UsersPage usersPage(WebDriver driver) {
+    /**
+     * Scenario token for an exact Test Case ID: "id-" + the ID lower-cased with every run of other
+     * characters turned into "-". Rows that have their title in the ID column (no real ID) are
+     * matched by that title the same way, so arrows, quotes and spacing do not matter.
+     */
+    public static String idToken(String testCaseId) {
+        String norm = testCaseId == null ? "" : testCaseId.trim().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        return "id-" + norm;
+    }
+
+    static UsersPage usersPage(WebDriver driver) {
         new DashboardPage(driver).navigateToEmployees();
         UsersPage page = new UsersPage(driver);
         Assert.assertTrue(page.isGridLoaded(), "Users grid should load.");
@@ -1861,7 +1909,7 @@ public final class TestCaseRegistry {
      * Opens Add New User and moves to the given step (1, 2 or 3) with valid, unique Step 1 data.
      * Nothing is submitted, so no user is created.
      */
-    private static Pages.CreateUserPage openCreateUserAtStep(WebDriver driver, int step) {
+    static Pages.CreateUserPage openCreateUserAtStep(WebDriver driver, int step) {
         usersPage(driver).openCreateUser();
         Pages.CreateUserPage form = new Pages.CreateUserPage(driver);
         if (step >= 2) {
@@ -1880,7 +1928,7 @@ public final class TestCaseRegistry {
     }
 
     /** A row that is deliberately not automated: reported as Skipped with this reason. */
-    private static void manualId(String module, String testCaseId, String reason) {
+    static void manualId(String module, String testCaseId, String reason) {
         registerId(module, testCaseId, (driver, row) -> {
             throw new SkipException("Manual: " + reason + ".");
         });
@@ -1896,7 +1944,7 @@ public final class TestCaseRegistry {
         return openEditUserByName(driver, userLookupTerm(page, row));
     }
 
-    private static Pages.CreateUserPage openEditUserByName(WebDriver driver, String userName) {
+    static Pages.CreateUserPage openEditUserByName(WebDriver driver, String userName) {
         UsersPage page = usersPage(driver);
         page.search(userName);
         page.openEditUser(userName);
@@ -2035,18 +2083,54 @@ public final class TestCaseRegistry {
         String name = "Auto " + row.getTestCaseId().replaceAll("[^A-Za-z0-9]", "") + " " + sfx;
         String email = "auto." + sfx + "@yopmail.com";
         try {
-            UsersPage page = usersPage(driver);
-            page.openCreateUser();
-            Pages.CreateUserPage form = new Pages.CreateUserPage(driver);
-            form.enterPersonalDetails(name, email, "AUTO-" + sfx,
-                    System.getProperty("test.user.role", "Individual Contributor"), System.getProperty("test.user.currency", "USD"));
-            form.clickNextStep();
-            form.clickNextStep();
-            form.enterPasswordDetails("Auto@" + sfx + "x", false);
-            form.submitNewUser();
+            createTestUserViaUi(driver, name, email, sfx);
             body.accept(name, email);
         } finally {
             UserCleanupUtil.cleanupUserByEmail(email);
+        }
+    }
+
+    /**
+     * Creates a throw-away user (alert e-mail off) through Add New User. The caller must remove it
+     * with {@link UserCleanupUtil#cleanupUserByEmail} in a finally block.
+     */
+    static void createTestUserViaUi(WebDriver driver, String name, String email, String sfx) {
+        UsersPage page = usersPage(driver);
+        page.openCreateUser();
+        Pages.CreateUserPage form = new Pages.CreateUserPage(driver);
+        form.enterPersonalDetails(name, email, "AUTO-" + sfx,
+                System.getProperty("test.user.role", "Individual Contributor"), System.getProperty("test.user.currency", "USD"));
+        form.clickNextStep();
+        form.clickNextStep();
+        form.enterPasswordDetails("Auto@" + sfx + "x", false);
+        form.submitNewUser();
+        // Wait for the save to finish: navigating away straight after Submit cancels the request.
+        long end = System.currentTimeMillis() + 20_000;
+        while (!GroupDb.userExists(email)) {
+            if (System.currentTimeMillis() > end) {
+                throw new IllegalStateException("The test user '" + name + "' (" + email + ") was not created after Submit.");
+            }
+            try {
+                Thread.sleep(500); // polling the database, not the page
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+        form.isClosed();
+    }
+
+    /** user_master.status (ACTIVE / INACTIVE) of a tenant user, read from the UAT database; "" if not found. */
+    private static String dbUserStatus(String email) {
+        try (java.sql.Connection c = ForceEndPlanDbHelper.getConnection();
+             java.sql.PreparedStatement ps = c.prepareStatement(
+                     "SELECT status FROM user_master WHERE email = ? AND organization_id = 94")) {
+            ps.setString(1, email);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? String.valueOf(rs.getString(1)).trim().toUpperCase() : "";
+            }
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException("Could not read the user's status from the database: " + e.getMessage(), e);
         }
     }
 

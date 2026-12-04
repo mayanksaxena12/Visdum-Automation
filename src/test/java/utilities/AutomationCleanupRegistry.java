@@ -218,11 +218,9 @@ public final class AutomationCleanupRegistry {
                     ps.setLong(1, uid);
                     ps.executeUpdate();
                 }
-                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM user_teams WHERE user_id = ?")) {
-                    ps.setLong(1, uid);
-                    ps.executeUpdate();
-                }
-                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM user_departments WHERE user_id = ?")) {
+                // NOT user_teams / user_departments: those are the Teams and Departments tables themselves
+                // (a user's team/department is a column on user_master), and they have no user_id column.
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM notification_preferences WHERE user_id = ?")) {
                     ps.setLong(1, uid);
                     ps.executeUpdate();
                 }

@@ -83,9 +83,6 @@ public class UsersPage extends AgGridListPage {
     }
 
     /** Number of rows currently rendered in the grid. */
-    public int renderedRowCount() {
-        return driver.findElements(By.cssSelector(".ag-center-cols-container .ag-row")).size();
-    }
 
     public boolean isRowMenuItemVisible(String label) {
         return visible(actionMenuItem(label));

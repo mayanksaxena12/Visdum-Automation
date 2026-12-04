@@ -106,12 +106,13 @@ public final class ExcelTestCaseReader {
     }
 
     /**
-     * Optional {@code -Dexcel.ids=ID1,ID2,...}: run only these Test Case IDs (case-insensitive), e.g. to
-     * re-run just the rows that failed last time. Empty = every row.
+     * Optional {@code -Dexcel.ids=ID1,ID2,...} (',' or ';' separated): run only these Test Case IDs, e.g.
+     * the rows that failed last time. Matched like the registry keys (ignoring case and punctuation), so
+     * a row without an ID can be picked by its title. Empty = every row.
      */
     private static final java.util.Set<String> ID_FILTER = java.util.Arrays.stream(
-                    System.getProperty("excel.ids", "").split("[,;\\s]+"))
-            .map(s -> s.trim().toUpperCase()).filter(s -> !s.isEmpty())
+                    System.getProperty("excel.ids", "").split("[,;]+"))
+            .map(String::trim).filter(s -> !s.isEmpty()).map(TestCaseRegistry::idToken)
             .collect(java.util.stream.Collectors.toSet());
 
     public static List<TestCaseRow> readAll(String path) {
@@ -143,7 +144,7 @@ public final class ExcelTestCaseReader {
                     if (tcId.isEmpty() || tcId.equalsIgnoreCase("Test Case ID")) {
                         continue; // divider / metadata / blank row
                     }
-                    if (!ID_FILTER.isEmpty() && !ID_FILTER.contains(tcId.trim().toUpperCase())) {
+                    if (!ID_FILTER.isEmpty() && !ID_FILTER.contains(TestCaseRegistry.idToken(tcId))) {
                         continue; // -Dexcel.ids=SS1-007,KM-013 runs only those rows
                     }
                     String scenarioText = colVal(fmt, row, cols, "Test Scenario");
@@ -156,7 +157,7 @@ public final class ExcelTestCaseReader {
                         scenarioToken = tcId.toLowerCase();
                     } else {
                         scenarioToken = TestCaseRegistry.isMapped(TestCaseRegistry.idKey(module, tcId))
-                                ? "id-" + tcId.trim().toLowerCase()
+                                ? TestCaseRegistry.idToken(tcId)
                                 : classify(module, scenarioText, description);
                     }
                     boolean run = resolveRun(runRaw, module, scenarioToken);

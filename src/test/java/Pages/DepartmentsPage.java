@@ -25,6 +25,7 @@ public class DepartmentsPage extends AgGridListPage {
 
     public void search(String value) {
         type(searchBox, value);
+        waitForSearchResults(value); // the search is debounced and filtered on the server
     }
 
     public void openCreateDepartment() {

@@ -38,8 +38,36 @@ public class LoginPage extends BasePage {
     private static volatile String rejectedUser;
     private static volatile String rejectedMessage;
 
-    /** Full happy-path field entry + submit (used by every module's BaseTest to reach the app). */
+    /**
+     * Full happy-path field entry + submit (used by every module's BaseTest to reach the app).
+     *
+     * <p>UAT sometimes ends a fresh session within seconds of logging in (the app logs out on any
+     * 401/403, e.g. from a dashboard widget, and a login elsewhere with the same account revokes this
+     * one). The browser is then back on the sign-in form, so log in again, up to 3 attempts.
+     */
     public void login(String user, String pass) {
+        for (int attempt = 1; ; attempt++) {
+            attemptLogin(user, pass);
+            if (!isOnSignInForm()) {
+                recordStep("After login");
+                return;
+            }
+            if (attempt == 3) {
+                throw new IllegalStateException("UAT ended the session right after login 3 times in a row for '" + user
+                        + "' (back on the sign-in page each time). Check whether someone else is using this account.");
+            }
+            System.out.println("[AUTH] UAT ended the session right after login (attempt " + attempt + "); logging in again.");
+            recordStep("Session ended right after login; logging in again");
+        }
+    }
+
+    /** True while the sign-in form (e-mail and password fields) is on screen. */
+    private boolean isOnSignInForm() {
+        return driver.findElements(email).stream().anyMatch(WebElement::isDisplayed)
+                && driver.findElements(password).stream().anyMatch(WebElement::isDisplayed);
+    }
+
+    private void attemptLogin(String user, String pass) {
         if (user != null && user.equals(rejectedUser)) {
             throw new IllegalStateException(rejectedMessage);
         }
@@ -89,7 +117,6 @@ public class LoginPage extends BasePage {
             System.out.println("[AUTH] Logged in successfully.");
         } catch (Exception ignored) {
         }
-        recordStep("After login");
     }
 
     public void enterEmail(String value) {
