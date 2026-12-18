@@ -27,7 +27,22 @@ public abstract class BasePage {
         // replaced before the click lands, find it again and retry instead of failing the test.
         for (int attempt = 1; ; attempt++) {
             try {
-                firstClickable(locator).click();
+                WebElement el = firstClickable(locator);
+                try {
+                    el.click();
+                } catch (org.openqa.selenium.ElementClickInterceptedException covered) {
+                    // A floating widget (e.g. the "Ask Vega" chat launcher, bottom-right) can sit on top
+                    // of buttons in the footer. Bring the element to the middle of the screen and retry;
+                    // if it is still covered, click it through JavaScript.
+                    System.out.println("  [STEP] click was intercepted by another element, scrolling and retrying");
+                    ((JavascriptExecutor) driver).executeScript(
+                            "arguments[0].scrollIntoView({block:'center',inline:'center'});", el);
+                    try {
+                        el.click();
+                    } catch (org.openqa.selenium.ElementClickInterceptedException stillCovered) {
+                        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", el);
+                    }
+                }
                 return;
             } catch (org.openqa.selenium.StaleElementReferenceException stale) {
                 if (attempt >= 3) {

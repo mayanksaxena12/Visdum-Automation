@@ -38,3 +38,5 @@ build/
 
 ### Mac OS ###
 .DS_Store
+### Test run output (generated) ###
+test-output/
