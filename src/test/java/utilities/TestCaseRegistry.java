@@ -1835,6 +1835,8 @@ public final class TestCaseRegistry {
         ChangeQuotaRowActions.registerAll();
         // V20-1918 recompute override-handling rows (see RecomputeRowActions).
         RecomputeRowActions.registerAll();
+        // Schema / uniqueness rows of the remaining workbooks (see PipelineRowActions).
+        PipelineRowActions.registerAll();
     }
 
     /*
