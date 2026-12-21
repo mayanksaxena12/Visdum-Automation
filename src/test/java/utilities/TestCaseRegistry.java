@@ -1829,6 +1829,12 @@ public final class TestCaseRegistry {
         AssignPlanRowActions.registerAll();
         // E-Sign listing rows (see EsignRowActions).
         EsignRowActions.registerAll();
+        // V20-1920 client failure-mail recipient rows (see RecipientRowActions).
+        RecipientRowActions.registerAll();
+        // Change Quota rows (see ChangeQuotaRowActions).
+        ChangeQuotaRowActions.registerAll();
+        // V20-1918 recompute override-handling rows (see RecomputeRowActions).
+        RecomputeRowActions.registerAll();
     }
 
     /*

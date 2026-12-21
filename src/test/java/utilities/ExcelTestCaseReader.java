@@ -42,6 +42,8 @@ public final class ExcelTestCaseReader {
         SHEET_MODULE.put("Departments", "Department");
         SHEET_MODULE.put("Department", "Department");
         SHEET_MODULE.put("Data Streams", "DataStream");
+        SHEET_MODULE.put("Change Quota", "ChangeQuota");
+        SHEET_MODULE.put("Recompute", "Recompute");
         SHEET_MODULE.put("DataStreams", "DataStream");
         SHEET_MODULE.put("Data Stream", "DataStream");
         SHEET_MODULE.put("Resources", "Resource");
