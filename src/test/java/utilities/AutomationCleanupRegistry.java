@@ -300,6 +300,21 @@ public final class AutomationCleanupRegistry {
                 return;
             }
 
+            // Rows the app itself creates for a new organization (found with SELECTs on UAT after TC_ORG_008).
+            // Children first; every statement is limited to this organization id, which is never 94.
+            for (String sql : new String[] {
+                    "DELETE FROM vis_rbac_permissions WHERE group_id IN (SELECT id FROM vis_rbac_permission_groups WHERE organization_id = ?)",
+                    "DELETE FROM vis_rbac_permission_groups WHERE organization_id = ?",
+                    "DELETE FROM user_preferences WHERE user_id IN (SELECT id FROM user_master WHERE organization_id = ?)",
+                    "DELETE FROM notification_preferences WHERE user_id IN (SELECT id FROM user_master WHERE organization_id = ?)",
+                    "DELETE FROM report_group_reports WHERE report_id IN (SELECT id FROM reports WHERE organization_id = ?)",
+                    "DELETE FROM reports WHERE organization_id = ?",
+                    "DELETE FROM vis_currency_conversions WHERE organization_id = ?"}) {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, orgId);
+                    ps.executeUpdate();
+                }
+            }
             // Clean child entities created for this organization
             try (PreparedStatement ps = conn.prepareStatement(
                     "DELETE FROM two_factor_authentications WHERE user_id IN (SELECT id FROM user_master WHERE organization_id = ?)")) {
@@ -312,12 +327,12 @@ public final class AutomationCleanupRegistry {
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "DELETE FROM user_teams WHERE user_id IN (SELECT id FROM user_master WHERE organization_id = ?)")) {
+                    "DELETE FROM user_teams WHERE organization_id = ?" /* the Teams table itself (it has no user_id) */)) {
                 ps.setLong(1, orgId);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "DELETE FROM user_departments WHERE user_id IN (SELECT id FROM user_master WHERE organization_id = ?)")) {
+                    "DELETE FROM user_departments WHERE organization_id = ?" /* the Departments table itself (it has no user_id) */)) {
                 ps.setLong(1, orgId);
                 ps.executeUpdate();
             }
@@ -335,6 +350,15 @@ public final class AutomationCleanupRegistry {
                     "DELETE FROM vis_rbac_roles WHERE organization_id = ?")) {
                 ps.setLong(1, orgId);
                 ps.executeUpdate();
+            }
+
+            for (String sql : new String[] {
+                    "DELETE FROM vis_currency_history WHERE organization_id = ?",
+                    "DELETE FROM vis_currencies WHERE organization_id = ?"}) {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, orgId);
+                    ps.executeUpdate();
+                }
             }
 
             String deleteSql = "DELETE FROM organizations WHERE id = ? AND id != 94";
@@ -360,6 +384,7 @@ public final class AutomationCleanupRegistry {
         } catch (Exception e) {
             record.status = CleanupStatus.FAILED;
             record.failureReason = e.getMessage();
+            System.err.println(">>> [CLEANUP FAILED] organization " + record.uniqueIdentifier + ": " + e.getMessage());
         }
     }
 

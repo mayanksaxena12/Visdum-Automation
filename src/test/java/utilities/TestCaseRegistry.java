@@ -1812,6 +1812,23 @@ public final class TestCaseRegistry {
 
         // Teams and Departments sheets: one exact check per Test Case ID (see GroupRowActions).
         GroupRowActions.registerAll();
+
+        // Login sheet: login form extras, Forgot Password and the SSO panel (see AuthRowActions).
+        AuthRowActions.registerAll();
+        // Login sheet: header menu, My Profile and Sign Out rows (see ProfileRowActions).
+        ProfileRowActions.registerAll();
+        // Login sheet: 2-step verification, Forgot Password OTP and reset-password rows (see OtpRowActions).
+        OtpRowActions.registerAll();
+        // Resources sheet: select-all, name / file rules and who-sees-what rows (see ResourceRowActions).
+        ResourceRowActions.registerAll();
+        // Organization sheet: wizard validation and end-to-end creation (see OrgRowActions).
+        OrgRowActions.registerAll();
+        // Rate Table rows of ticket V20-1928 (see RateTableRowActions).
+        RateTableRowActions.registerAll();
+        // Assign Plans listing rows (see AssignPlanRowActions).
+        AssignPlanRowActions.registerAll();
+        // E-Sign listing rows (see EsignRowActions).
+        EsignRowActions.registerAll();
     }
 
     /*
@@ -2076,7 +2093,7 @@ public final class TestCaseRegistry {
      * GUARDED: creates a uniquely named user through the UI, runs {@code body}, then deletes the user
      * again (database cleanup). Skips unless -Drun.destructive.tests=true.
      */
-    private static void withTestUser(WebDriver driver, TestCaseRow row,
+    static void withTestUser(WebDriver driver, TestCaseRow row,
             java.util.function.BiConsumer<String, String> body) {
         ExecutionGuard.requireDestructiveTestsEnabled();
         String sfx = Long.toString(System.currentTimeMillis() % 1_000_000L);
