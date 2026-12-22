@@ -1,6 +1,8 @@
 # Copy this file to config.properties and fill in your own values.
 # config.properties is gitignored so real credentials are never committed.
 url=https://uat.visdum.com
+# REST API base used by the "API and Other" rows (optional, this is the default)
+api.url=https://uat-visdum-two.visdum.com/api
 username=your.uat.user@example.com
 password=YourPassword123
  

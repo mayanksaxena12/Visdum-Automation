@@ -85,6 +85,12 @@ public class ExcelDrivenTest implements ITest {
                     + "' (" + row.getTestCaseId() + "). Add an entry to TestCaseRegistry to automate it.");
         }
 
+        // API rows talk HTTP only. A browser login would also end the API session (one session per account).
+        if (row.getModule().equalsIgnoreCase("ApiOther")) {
+            action.run(null, row);
+            return;
+        }
+
         WebDriver driver = DriverFactory.getDriver();
         driver.get(ConfigReader.get("url"));
         loginFor(row, driver);

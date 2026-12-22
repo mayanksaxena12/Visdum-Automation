@@ -212,6 +212,41 @@ public final class RateTableRowActions {
     }
 
     private static void registerStatusRows(String t) {
+        reg(t + "TC25", (d, r) -> {
+            // GUARDED: deactivates an Active org-94 table that plans use, checks it is NOT blocked, then always restores Active.
+            ExecutionGuard.requireDestructiveTestsEnabled();
+            String name = null;
+            for (String cand : new String[] {"Rate", "Table 2", "Table 1"}) {
+                if (!"ACTIVE".equals(dbStatus(cand))) {
+                    continue;
+                }
+                RateTableListPage p = listWithAll(d, cand);
+                String drawer = p.viewDetails(cand);
+                p.closeDrawerWithBack();
+                if (drawer.contains("Plans using this Rate Table") && !drawer.contains("Plans using this Rate Table (0)")) {
+                    name = cand;
+                    break;
+                }
+            }
+            if (name == null) {
+                throw new SkipException("Manual: no Active rate table of organization " + ORG + " is used by a plan.");
+            }
+            try {
+                String toast = changeStatus(d, name, false);
+                Assert.assertEquals(dbStatus(name), "INACTIVE", "TC25: deactivating a table used by plans should not be blocked.");
+                System.out.println("[INFO] TC25: '" + name + "' deactivated while used by plans, toast = '" + toast + "'");
+            } finally {
+                if (!"ACTIVE".equals(dbStatus(name))) {
+                    try {
+                        changeStatus(d, name, true);
+                    } catch (RuntimeException e) {
+                        System.err.println("[CLEANUP] could not re-activate rate table '" + name + "' - do it by hand: " + e.getMessage());
+                    }
+                }
+                System.out.println("[INFO] TC25: '" + name + "' final status: " + dbStatus(name));
+            }
+        });
+
         reg(t + "TC11", (d, r) -> scratchTable(d, name -> {
             String toast = changeStatus(d, name, false);
             RateTableListPage p = listWithAll(d, name);
@@ -671,6 +706,11 @@ public final class RateTableRowActions {
         // Parity with Data Streams, Plans screens, compute/recompute, RBAC users and API checks are not UI-automatable here.
         registerParityRows(t);
         registerPlanRows();
+        manual(t + "TC40", "needs the Create Rate Table wizard (column mapping + lookup rule) which is not automated and writes data");
+        manual(t + "TC41", "needs a file upload into a rate table, which writes data");
+        manual(t + "TC42", "needs an invalid file upload into a rate table, which writes data");
+        manual(t + "TC52", "the deployed UAT Edit screen of a rate table has no editable configuration to save (Edit only opens)");
+        manual(t + "TC53", "needs the Create Plan wizard to read its rate-table dropdown");
         manual(t + "TC21", "needs the Create Plan wizard with a rate table component");
         manual(t + "TC22", "needs a draft plan whose component uses a table that is then deactivated");
         manual(t + "TC23", "needs a draft plan whose component uses an Inactive table");

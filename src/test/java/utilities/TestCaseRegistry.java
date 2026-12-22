@@ -1837,6 +1837,9 @@ public final class TestCaseRegistry {
         RecomputeRowActions.registerAll();
         // Schema / uniqueness rows of the remaining workbooks (see PipelineRowActions).
         PipelineRowActions.registerAll();
+        // API / security rows run over HTTP (see ApiRowActions).
+        ApiRowActions.registerAll();
+        ApiGroupRowActions.registerAll();
     }
 
     /*
