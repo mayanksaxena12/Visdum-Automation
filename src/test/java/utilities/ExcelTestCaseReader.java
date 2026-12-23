@@ -50,6 +50,14 @@ public final class ExcelTestCaseReader {
         SHEET_MODULE.put("Stream Switch", "StreamSwitch");
         SHEET_MODULE.put("Earning Payout", "EarningPayout");
         SHEET_MODULE.put("Recompute", "Recompute");
+        SHEET_MODULE.put("Computation", "Computation");
+        SHEET_MODULE.put("Computations", "Computation");
+        SHEET_MODULE.put("Reports", "Report");
+        SHEET_MODULE.put("Report", "Report");
+        SHEET_MODULE.put("Estimator", "Estimator");
+        SHEET_MODULE.put("Estimators", "Estimator");
+        SHEET_MODULE.put("Vault", "Vault");
+        SHEET_MODULE.put("Vaults", "Vault");
         SHEET_MODULE.put("DataStreams", "DataStream");
         SHEET_MODULE.put("Data Stream", "DataStream");
         SHEET_MODULE.put("Resources", "Resource");

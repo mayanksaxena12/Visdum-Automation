@@ -1835,6 +1835,16 @@ public final class TestCaseRegistry {
         ChangeQuotaRowActions.registerAll();
         // V20-1918 recompute override-handling rows (see RecomputeRowActions).
         RecomputeRowActions.registerAll();
+        // Computation module read-only UI/DB rows (see ComputationRowActions).
+        ComputationRowActions.registerAll();
+        // Reports module read-only UI/DB rows (see ReportRowActions).
+        ReportRowActions.registerAll();
+        // Earning / Payout (admin Statements) read-only UI/DB rows (see EarningPayoutRowActions).
+        EarningPayoutRowActions.registerAll();
+        // Estimator (admin Data Stream / Raw Data) read-only UI/DB rows (see EstimatorRowActions).
+        EstimatorRowActions.registerAll();
+        // Vault (folders / documents) read-only UI/DB rows (see VaultRowActions).
+        VaultRowActions.registerAll();
         // Schema / uniqueness rows of the remaining workbooks (see PipelineRowActions).
         PipelineRowActions.registerAll();
         // API / security rows run over HTTP (see ApiRowActions).
